@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Synthèse allocation 550 K€ — Cyrille Truchot</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --p-dark:    #0d3d38;
+    --p-mid:     #1b5d54;
+    --p-accent:  #2a7a6e;
+    --p-bg:      #f3f6f4;
+    --p-bg-soft: #e6efeb;
+    --p-border:  #cfdcd6;
+    --p-text:    #15211f;
+    --p-muted:   #5e6c68;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Helvetica, Arial, sans-serif;
+    background: #ffffff;
+    color: var(--p-text);
+    line-height: 1.55;
+    padding: 32px 24px;
+    font-size: 15px;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+
+  h1 {
+    font-size: 26px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    letter-spacing: -0.5px;
+    color: var(--p-dark);
+  }
+  .subtitle {
+    color: var(--p-muted);
+    margin-bottom: 24px;
+    font-size: 14px;
+  }
+
+  .pill-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin: 20px 0;
+  }
+  .pill {
+    background: linear-gradient(135deg, var(--p-bg) 0%, var(--p-bg-soft) 100%);
+    border: 1px solid var(--p-border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    text-align: center;
+  }
+  .pill .label { font-size: 11px; color: var(--p-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .pill .value { font-size: 22px; font-weight: 700; color: var(--p-dark); }
+  .pill .sub { font-size: 11.5px; color: var(--p-muted); margin-top: 2px; }
+
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin: 18px 0 12px; align-items: center;
+  }
+  .controls .group {
+    display: flex; gap: 6px;
+    background: var(--p-bg); padding: 4px;
+    border-radius: 8px; border: 1px solid var(--p-border);
+  }
+  .btn {
+    cursor: pointer; padding: 7px 14px;
+    border: none; background: transparent;
+    border-radius: 6px; font-size: 13px; font-weight: 500;
+    color: var(--p-text); transition: all 0.15s;
+    font-family: inherit;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { background: var(--p-bg-soft); }
+  .btn.active { background: var(--p-dark); color: #fff; }
+  .btn .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .btn-scpi.active  { background: var(--p-dark); }
+  .btn-av.active    { background: var(--p-mid); }
+  .btn-total.active { background: var(--p-accent); }
+
+  .label-controls { font-size: 12px; color: var(--p-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-right: 4px; }
+
+  .chart-wrap {
+    background: var(--p-bg); border-radius: 10px;
+    padding: 20px; margin: 12px 0 24px;
+    border: 1px solid var(--p-border);
+  }
+  .chart-wrap canvas { max-height: 380px; }
+
+  .year-readout {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #fff; border: 1px solid var(--p-border);
+    border-radius: 8px; padding: 12px 18px; margin: 14px 0; font-size: 14px;
+  }
+  .year-readout .ytitle { font-weight: 600; color: var(--p-dark); }
+  .year-readout .vals { display: flex; gap: 24px; flex-wrap: wrap; }
+  .year-readout .v { display: flex; flex-direction: column; }
+  .year-readout .v .l { font-size: 11px; color: var(--p-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .year-readout .v .n { font-weight: 700; font-size: 16px; color: var(--p-text); }
+  .v.scpi .n  { color: var(--p-dark); }
+  .v.av .n    { color: var(--p-mid); }
+  .v.total .n { color: var(--p-accent); }
+
+  .slider-wrap { padding: 0 4px; }
+  input[type=range] { width: 100%; accent-color: var(--p-dark); }
+
+  .callout {
+    border-radius: 8px; padding: 16px 20px;
+    margin: 20px 0; font-size: 14px;
+  }
+  .callout-green {
+    background: var(--p-bg-soft);
+    border: 1px solid var(--p-border);
+    border-left: 4px solid var(--p-dark);
+  }
+  .callout-green strong { color: var(--p-dark); }
+  .gain { color: var(--p-dark); font-weight: 700; }
+
+  .table-toggle {
+    cursor: pointer; background: transparent;
+    border: 1px solid var(--p-border); padding: 8px 14px;
+    border-radius: 6px; font-size: 13px;
+    color: var(--p-muted); margin: 8px 0; font-family: inherit;
+  }
+  .table-toggle:hover { background: var(--p-bg); }
+  .table-wrap { display: none; margin-top: 8px; }
+  .table-wrap.open { display: block; }
+  table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+    background: #fff; border-radius: 6px; overflow: hidden;
+    border: 1px solid var(--p-border);
+  }
+  th, td { padding: 8px 12px; text-align: right; border-bottom: 1px solid var(--p-border); }
+  th { background: var(--p-bg); font-weight: 600; font-size: 12px; color: var(--p-dark); }
+  th:first-child, td:first-child { text-align: center; font-weight: 600; }
+  tr.final { background: var(--p-bg-soft); font-weight: 700; color: var(--p-dark); }
+
+  .disclaimer { font-size: 11.5px; color: var(--p-muted); font-style: italic; margin-top: 18px; text-align: center; }
+
+  @media (max-width: 700px) {
+    .pill-row { grid-template-columns: repeat(2, 1fr); }
+    .pill .value { font-size: 18px; }
+    .year-readout { flex-direction: column; align-items: flex-start; gap: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>Synthèse de l'allocation — 550 000 €</h1>
+  <div class="subtitle">100 K€ SCPI · 450 K€ Assurance Vie · Horizon 20 ans</div>
+
+  <div class="pill-row">
+    <div class="pill"><div class="label">Capital placé</div><div class="value">550 K€</div></div>
+    <div class="pill"><div class="label">Rente possible</div><div class="value">10 – 13 K€/an</div><div class="sub">≈ 830 – 1 080 €/mois</div></div>
+    <div class="pill"><div class="label">Patrimoine an 20</div><div class="value">≈ 1 349 K€</div><div class="sub">× 2,45</div></div>
+    <div class="pill"><div class="label">Gain net total</div><div class="value">+ 999 K€</div><div class="sub">+ 182 %</div></div>
+  </div>
+
+  <div class="controls">
+    <span class="label-controls">Afficher</span>
+    <div class="group">
+      <button class="btn btn-scpi active" data-line="scpi"><span class="dot" style="background:#0d3d38"></span>SCPI</button>
+      <button class="btn btn-av active" data-line="av"><span class="dot" style="background:#1b5d54"></span>Assurance Vie</button>
+      <button class="btn btn-total active" data-line="total"><span class="dot" style="background:#2a7a6e"></span>Total</button>
+    </div>
+  </div>
+
+  <div class="chart-wrap">
+    <canvas id="mainChart"></canvas>
+  </div>
+
+  <div class="year-readout">
+    <div class="ytitle">Année <span id="yearLabel">20</span></div>
+    <div class="vals">
+      <div class="v scpi"><div class="l">SCPI</div><div class="n" id="readScpi">122 019 €</div></div>
+      <div class="v av"><div class="l">Assurance Vie</div><div class="n" id="readAv">1 227 306 €</div></div>
+      <div class="v total"><div class="l">Patrimoine total</div><div class="n" id="readTotal">1 349 325 €</div></div>
+    </div>
+  </div>
+
+  <div class="slider-wrap">
+    <input type="range" id="yearSlider" min="1" max="20" value="20" step="1">
+  </div>
+
+  <div class="callout callout-green">
+    <strong>Bilan 20 ans</strong> — Patrimoine SCPI : <strong>122 K€</strong> · Patrimoine AV : <strong>≈ 1 227 K€</strong> · Patrimoine total : <strong>≈ 1 349 K€</strong> · Gain net : <span class="gain">+ 999 K€</span> (+ 182 %)
+  </div>
+
+  <button class="table-toggle" id="tableToggle">▸ Voir le détail année par année</button>
+  <div class="table-wrap" id="tableWrap">
+    <table>
+      <thead>
+        <tr><th>Année</th><th>Patrimoine SCPI</th><th>Patrimoine AV</th><th>Patrimoine total</th></tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <div class="disclaimer">Simulation à titre indicatif — hypothèses non garanties</div>
+
+</div>
+
+<script>
+const data = {
+  years: Array.from({length:20}, (_,i)=>i+1),
+  scpiPatrim: [101000,102010,103030,104060,105101,106152,107214,108286,109369,110462,111567,112683,113809,114947,116097,117258,118430,119615,120811,122019],
+  avPatrim:   [471029,493384,517077,542100,568740,596975,626905,658655,692359,728106,766000,806156,848684,893761,941538,992183,1045902,1102882,1163301,1227306]
+};
+data.totalPatrim = data.scpiPatrim.map((v,i)=>v+data.avPatrim[i]);
+
+const fmt = n => Math.round(n).toLocaleString('fr-FR') + ' €';
+
+// Build table
+const tbody = document.getElementById('tableBody');
+data.years.forEach((y,i)=>{
+  const tr = document.createElement('tr');
+  if (y===20) tr.className='final';
+  tr.innerHTML = `<td>${y}</td><td>${fmt(data.scpiPatrim[i])}</td><td>${fmt(data.avPatrim[i])}</td><td>${fmt(data.totalPatrim[i])}</td>`;
+  tbody.appendChild(tr);
+});
+
+// Toggle table
+document.getElementById('tableToggle').addEventListener('click', e=>{
+  const wrap = document.getElementById('tableWrap');
+  wrap.classList.toggle('open');
+  e.target.textContent = wrap.classList.contains('open') ? '▾ Masquer le détail' : '▸ Voir le détail année par année';
+});
+
+// Chart setup
+const ctx = document.getElementById('mainChart').getContext('2d');
+let visibility = { scpi: true, av: true, total: true };
+
+const buildDatasets = () => [
+  { label: 'SCPI',          data: data.scpiPatrim,  borderColor:'#0d3d38', backgroundColor:'rgba(13,61,56,0.10)',  tension:0.3, borderWidth:2.5, fill:true,  hidden:!visibility.scpi,  pointRadius:3, pointHoverRadius:6, pointBackgroundColor:'#0d3d38' },
+  { label: 'Assurance Vie', data: data.avPatrim,    borderColor:'#1b5d54', backgroundColor:'rgba(27,93,84,0.10)',  tension:0.3, borderWidth:2.5, fill:true,  hidden:!visibility.av,    pointRadius:3, pointHoverRadius:6, pointBackgroundColor:'#1b5d54' },
+  { label: 'Total',         data: data.totalPatrim, borderColor:'#2a7a6e', backgroundColor:'rgba(42,122,110,0.04)',tension:0.3, borderWidth:3,   fill:false, hidden:!visibility.total, pointRadius:3, pointHoverRadius:6, pointBackgroundColor:'#2a7a6e', borderDash:[6,4] }
+];
+
+const chart = new Chart(ctx, {
+  type: 'line',
+  data: { labels: data.years.map(y=>'An '+y), datasets: buildDatasets() },
+  options: {
+    responsive: true, maintainAspectRatio: true, aspectRatio: 2.4,
+    interaction: { mode:'index', intersect:false },
+    plugins: {
+      legend: { display:false },
+      tooltip: {
+        backgroundColor:'#0d3d38', padding:12, cornerRadius:6,
+        titleFont:{size:13}, bodyFont:{size:13},
+        callbacks: { label: c => c.dataset.label + ' : ' + fmt(c.parsed.y) }
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero:false,
+        ticks:{ callback:v=>(v/1000).toFixed(0)+' K€', color:'#5e6c68', font:{size:11} },
+        grid:{ color:'#e6efeb' }
+      },
+      x: { ticks:{ color:'#5e6c68', font:{size:11} }, grid:{ display:false } }
+    }
+  }
+});
+
+// Line toggles
+document.querySelectorAll('[data-line]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const k = btn.dataset.line;
+    visibility[k] = !visibility[k];
+    btn.classList.toggle('active');
+    chart.data.datasets = buildDatasets();
+    chart.update();
+  });
+});
+
+// Year slider
+const slider = document.getElementById('yearSlider');
+const updateReadout = (y) => {
+  const i = y - 1;
+  document.getElementById('yearLabel').textContent = y;
+  document.getElementById('readScpi').textContent = fmt(data.scpiPatrim[i]);
+  document.getElementById('readAv').textContent = fmt(data.avPatrim[i]);
+  document.getElementById('readTotal').textContent = fmt(data.totalPatrim[i]);
+};
+slider.addEventListener('input', e => updateReadout(parseInt(e.target.value)));
+updateReadout(20);
+</script>
+</body>
+</html>
